@@ -1,0 +1,1558 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>구구단 냠냠 물고기</title>
+    <!-- 2학년이 읽기 쉬운 둥근 한글 폰트 (Jua) + 고딕 폴백 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Jua', 'Pretendard', 'Malgun Gothic', sans-serif;
+            background: #22b8cf;
+            touch-action: none;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+
+        /* 상단 상태바 (점수, 별, 하트, 미션 진행도, 소리) */
+        #hud {
+            position: fixed;
+            top: 10px;
+            left: 12px;
+            right: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            background: rgba(255, 255, 255, 0.94);
+            border: 4px solid #4dabf7;
+            border-radius: 24px;
+            padding: 6px 14px;
+            font-size: clamp(17px, 2.6vw, 22px);
+            color: #0b4f6c;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 5px 0 rgba(11, 79, 108, 0.16);
+        }
+
+        .badge .val {
+            font-size: clamp(20px, 3vw, 26px);
+            color: #1971c2;
+            min-width: 22px;
+            text-align: center;
+        }
+
+        .badge.star-badge {
+            border-color: #fcc419;
+        }
+
+        .badge.star-badge .val {
+            color: #f08c00;
+        }
+
+        .badge.heart-badge {
+            border-color: #ff8787;
+            font-size: clamp(18px, 2.8vw, 24px);
+            letter-spacing: 2px;
+        }
+
+        .badge.mission-badge {
+            border-color: #20c997;
+        }
+
+        .badge.mission-badge .val {
+            color: #099268;
+        }
+
+        .sound-btn {
+            pointer-events: auto;
+            background: rgba(255, 255, 255, 0.94);
+            border: 4px solid #748ffc;
+            border-radius: 24px;
+            padding: 6px 14px;
+            font-family: inherit;
+            font-size: clamp(15px, 2.2vw, 19px);
+            color: #364fc7;
+            cursor: pointer;
+            box-shadow: 0 5px 0 rgba(54, 79, 199, 0.16);
+            transition: transform 0.1s ease;
+        }
+
+        .sound-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(54, 79, 199, 0.16);
+        }
+
+        .sound-btn.off {
+            border-color: #adb5bd;
+            color: #868e96;
+            box-shadow: 0 5px 0 rgba(134, 142, 150, 0.16);
+        }
+
+        /* 미션 배너 ("구구단을 맞춰라!") */
+        #missionBanner {
+            position: fixed;
+            top: 72px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(92vw, 480px);
+            background: rgba(255, 255, 255, 0.96);
+            border: 5px solid #ff922b;
+            border-radius: 28px;
+            padding: 10px 18px 12px;
+            text-align: center;
+            box-shadow: 0 10px 24px rgba(0, 60, 100, 0.22);
+            pointer-events: none;
+            z-index: 12;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+
+        #missionBanner.hidden {
+            opacity: 0;
+            transform: translateX(-50%) translateY(-16px) scale(0.95);
+            pointer-events: none;
+        }
+
+        .mission-title {
+            font-size: clamp(18px, 3vw, 22px);
+            color: #e8590c;
+            margin-bottom: 2px;
+        }
+
+        .mission-question {
+            font-size: clamp(32px, 6vw, 44px);
+            color: #0b4f6c;
+            line-height: 1.15;
+            margin-bottom: 8px;
+            letter-spacing: 1px;
+        }
+
+        .timer-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .timer-track {
+            flex: 1;
+            height: 16px;
+            background: #e9ecef;
+            border-radius: 999px;
+            overflow: hidden;
+            border: 2px solid #ced4da;
+        }
+
+        .timer-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #40c057, #ffd43b, #ff6b6b);
+            background-size: 200% 100%;
+            border-radius: 999px;
+            transition: width 0.08s linear;
+        }
+
+        .timer-num {
+            min-width: 48px;
+            font-size: clamp(18px, 3vw, 22px);
+            color: #e03131;
+            text-align: right;
+        }
+
+        /* 정답/오답 피드백 토스트 */
+        #toast {
+            position: fixed;
+            bottom: 28px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(92vw, 560px);
+            padding: 14px 22px;
+            border-radius: 26px;
+            text-align: center;
+            font-size: clamp(19px, 3.4vw, 26px);
+            line-height: 1.35;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+            pointer-events: none;
+            z-index: 15;
+            transition: opacity 0.22s ease, transform 0.22s ease;
+        }
+
+        #toast.hidden {
+            opacity: 0;
+            transform: translateX(-50%) translateY(20px);
+        }
+
+        #toast.good {
+            background: #d3f9d8;
+            border: 5px solid #37b24d;
+            color: #1b5e20;
+        }
+
+        #toast.bad {
+            background: #ffe3e3;
+            border: 5px solid #f03e3e;
+            color: #a61e4d;
+        }
+
+        #toast.warn {
+            background: #fff3bf;
+            border: 5px solid #f59f00;
+            color: #9c4221;
+        }
+
+        /* 시작 & 끝 화면 오버레이 */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 74, 117, 0.36);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 25;
+        }
+
+        .overlay.hidden {
+            display: none;
+        }
+
+        .card {
+            background: linear-gradient(180deg, #ffffff 0%, #e7f5ff 100%);
+            border: 6px solid #4dabf7;
+            border-radius: 36px;
+            padding: 26px 22px;
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+            box-shadow: 0 18px 40px rgba(0, 60, 100, 0.28);
+            animation: popIn 0.26s ease-out;
+        }
+
+        @keyframes popIn {
+            from {
+                transform: scale(0.9);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .card h1 {
+            font-size: clamp(30px, 6vw, 42px);
+            color: #0b4f6c;
+            margin-bottom: 10px;
+            line-height: 1.2;
+        }
+
+        .subtitle {
+            font-size: clamp(16px, 3vw, 20px);
+            color: #1c7ed6;
+            line-height: 1.48;
+            margin-bottom: 18px;
+        }
+
+        /* 난이도 선택 버튼 3개 */
+        .diff-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 18px;
+        }
+
+        .diff-btn {
+            flex: 1;
+            background: #ffffff;
+            border: 4px solid #a5d8ff;
+            border-radius: 22px;
+            padding: 12px 6px;
+            font-family: inherit;
+            font-size: clamp(18px, 3.2vw, 22px);
+            color: #0b4f6c;
+            cursor: pointer;
+            box-shadow: 0 5px 0 rgba(11, 79, 108, 0.14);
+            transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+        }
+
+        .diff-btn .sub {
+            display: block;
+            font-size: clamp(12px, 2vw, 14px);
+            color: #495057;
+            margin-top: 3px;
+        }
+
+        .diff-btn.active.easy {
+            border-color: #40c057;
+            background: #ebfbee;
+            transform: scale(1.04);
+            box-shadow: 0 6px 0 rgba(47, 158, 68, 0.35);
+        }
+
+        .diff-btn.active.normal {
+            border-color: #fab005;
+            background: #fff9db;
+            transform: scale(1.04);
+            box-shadow: 0 6px 0 rgba(240, 140, 0, 0.35);
+        }
+
+        .diff-btn.active.hard {
+            border-color: #fa5252;
+            background: #fff5f5;
+            transform: scale(1.04);
+            box-shadow: 0 6px 0 rgba(224, 49, 49, 0.35);
+        }
+
+        .guide-chips {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .chip {
+            background: #ffffff;
+            border: 3px solid #a5d8ff;
+            border-radius: 999px;
+            padding: 5px 12px;
+            font-size: 14px;
+            color: #0b4f6c;
+        }
+
+        .result-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .result-item {
+            background: #ffffff;
+            border: 4px solid #ffd43b;
+            border-radius: 22px;
+            padding: 12px 6px;
+        }
+
+        .result-item .label {
+            font-size: 15px;
+            color: #495057;
+        }
+
+        .result-item .num {
+            font-size: clamp(28px, 5vw, 38px);
+            color: #f76707;
+            margin-top: 2px;
+        }
+
+        .btn {
+            width: 100%;
+            border: none;
+            border-radius: 26px;
+            padding: 14px 24px;
+            font-family: inherit;
+            font-size: clamp(24px, 4.5vw, 30px);
+            color: #ffffff;
+            background: linear-gradient(180deg, #ff922b 0%, #f76707 100%);
+            box-shadow: 0 7px 0 #d9480f, 0 12px 20px rgba(217, 72, 15, 0.25);
+            cursor: pointer;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        .btn.start-btn {
+            background: linear-gradient(180deg, #38d9a9 0%, #0ca678 100%);
+            box-shadow: 0 7px 0 #087f5b, 0 12px 20px rgba(8, 127, 91, 0.25);
+        }
+
+        .btn:hover {
+            filter: brightness(1.04);
+        }
+
+        .btn:active {
+            transform: translateY(5px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
+        }
+    </style>
+</head>
+<body>
+    <!-- 상단 상태바 -->
+    <div id="hud">
+        <div class="hud-group">
+            <div class="badge">
+                <span>🐟 점수</span>
+                <span class="val" id="scoreText">0</span>
+            </div>
+            <div class="badge star-badge">
+                <span>★ 별</span>
+                <span class="val" id="starText">0</span>
+            </div>
+            <div class="badge heart-badge" id="heartText" aria-label="남은 하트">❤️❤️❤️</div>
+        </div>
+        <div class="hud-group">
+            <div class="badge mission-badge">
+                <span>미션</span>
+                <span class="val" id="missionText">0/10</span>
+            </div>
+            <button type="button" id="soundToggleBtn" class="sound-btn">🔊 소리 ON</button>
+        </div>
+    </div>
+
+    <!-- 미션 배너 -->
+    <div id="missionBanner" class="hidden">
+        <div class="mission-title">구구단을 맞춰라!</div>
+        <div class="mission-question" id="missionQuestion">2 × 3 = ?</div>
+        <div class="timer-row">
+            <div class="timer-track">
+                <div class="timer-fill" id="missionTimerFill"></div>
+            </div>
+            <div class="timer-num" id="missionTimerText">10초</div>
+        </div>
+    </div>
+
+    <!-- 피드백 토스트 -->
+    <div id="toast" class="hidden"></div>
+
+    <!-- 게임 캔버스 (tabindex로 키보드 포커스 확보) -->
+    <canvas id="gameCanvas" tabindex="0"></canvas>
+
+    <!-- 시작 화면 -->
+    <div id="startOverlay" class="overlay">
+        <div class="card">
+            <h1>🐟 구구단 냠냠 물고기</h1>
+            <p class="subtitle">먹이를 먹어 쑥쑥 크고, 7초마다 나오는 구구단 먹이를 먹어 보세요!<br>뜰채는 피해요!</p>
+
+            <div class="diff-group">
+                <button type="button" class="diff-btn easy active" data-diff="easy">
+                    쉬움
+                    <span class="sub">2~5단 위주</span>
+                </button>
+                <button type="button" class="diff-btn normal" data-diff="normal">
+                    보통
+                    <span class="sub">2~9단 골고루</span>
+                </button>
+                <button type="button" class="diff-btn hard" data-diff="hard">
+                    어려움
+                    <span class="sub">6~9단 위주</span>
+                </button>
+            </div>
+
+            <div class="guide-chips">
+                <div class="chip">⌨️ 방향키 / WASD</div>
+                <div class="chip">👆 화면 터치·드래그</div>
+                <div class="chip">❤️ 하트 3개</div>
+            </div>
+
+            <button type="button" id="startBtn" class="btn start-btn">시작하기</button>
+        </div>
+    </div>
+
+    <!-- 끝 화면 -->
+    <div id="endOverlay" class="overlay hidden">
+        <div class="card">
+            <h1 id="endTitle">멋져요! 구구단 미션 완료!</h1>
+            <p class="subtitle" id="endSubtitle">정말 잘했어요! 한 번 더 도전해 볼까요?</p>
+
+            <div class="result-grid">
+                <div class="result-item">
+                    <div class="label">최종 점수</div>
+                    <div class="num" id="finalScoreText">0</div>
+                </div>
+                <div class="result-item">
+                    <div class="label">모은 별</div>
+                    <div class="num" id="finalStarText">0</div>
+                </div>
+                <div class="result-item">
+                    <div class="label">맞힌 문제</div>
+                    <div class="num" id="finalCorrectText">0</div>
+                </div>
+            </div>
+
+            <div class="diff-group">
+                <button type="button" class="diff-btn easy active" data-diff="easy">
+                    쉬움
+                    <span class="sub">2~5단 위주</span>
+                </button>
+                <button type="button" class="diff-btn normal" data-diff="normal">
+                    보통
+                    <span class="sub">2~9단 골고루</span>
+                </button>
+                <button type="button" class="diff-btn hard" data-diff="hard">
+                    어려움
+                    <span class="sub">6~9단 위주</span>
+                </button>
+            </div>
+
+            <button type="button" id="restartBtn" class="btn">다시 하기</button>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            /**
+             * 1. DOM 요소 & 캔버스 초기화
+             */
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+
+            const scoreText = document.getElementById('scoreText');
+            const starText = document.getElementById('starText');
+            const heartText = document.getElementById('heartText');
+            const missionText = document.getElementById('missionText');
+            const soundToggleBtn = document.getElementById('soundToggleBtn');
+
+            const missionBanner = document.getElementById('missionBanner');
+            const missionQuestion = document.getElementById('missionQuestion');
+            const missionTimerFill = document.getElementById('missionTimerFill');
+            const missionTimerText = document.getElementById('missionTimerText');
+            const toastEl = document.getElementById('toast');
+
+            const startOverlay = document.getElementById('startOverlay');
+            const endOverlay = document.getElementById('endOverlay');
+            const endTitle = document.getElementById('endTitle');
+            const endSubtitle = document.getElementById('endSubtitle');
+            const finalScoreText = document.getElementById('finalScoreText');
+            const finalStarText = document.getElementById('finalStarText');
+            const finalCorrectText = document.getElementById('finalCorrectText');
+
+            const startBtn = document.getElementById('startBtn');
+            const restartBtn = document.getElementById('restartBtn');
+            const diffButtons = document.querySelectorAll('.diff-btn');
+
+            let viewW = window.innerWidth;
+            let viewH = window.innerHeight;
+            let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            function resizeCanvas() {
+                viewW = window.innerWidth;
+                viewH = window.innerHeight;
+                dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = Math.floor(viewW * dpr);
+                canvas.height = Math.floor(viewH * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                initSeaweeds();
+            }
+
+            /**
+             * 2. Web Audio API 안전한 효과음
+             */
+            let audioCtx = null;
+            let soundEnabled = true;
+
+            function ensureAudio() {
+                if (!soundEnabled) return null;
+                try {
+                    if (!audioCtx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) audioCtx = new AudioCtx();
+                    }
+                    if (audioCtx && audioCtx.state === 'suspended') {
+                        audioCtx.resume().catch(function () {});
+                    }
+                    return audioCtx;
+                } catch (err) {
+                    return null;
+                }
+            }
+
+            function playTone(freq, endFreq, duration, type, volume, delay) {
+                try {
+                    const ac = ensureAudio();
+                    if (!ac) return;
+                    const now = ac.currentTime + (delay || 0);
+                    const osc = ac.createOscillator();
+                    const gain = ac.createGain();
+                    osc.type = type || 'sine';
+                    osc.frequency.setValueAtTime(freq, now);
+                    if (endFreq) {
+                        osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+                    }
+                    gain.gain.setValueAtTime(volume || 0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + duration);
+                    osc.connect(gain);
+                    gain.connect(ac.destination);
+                    osc.start(now);
+                    osc.stop(now + duration + 0.02);
+                } catch (err) {}
+            }
+
+            function playSmallEatSound() {
+                playTone(540, 920, 0.1, 'sine', 0.15, 0);
+            }
+
+            function playCorrectSound() {
+                playTone(523.25, 523.25, 0.12, 'triangle', 0.2, 0);
+                playTone(659.25, 659.25, 0.12, 'triangle', 0.2, 0.1);
+                playTone(783.99, 1046.5, 0.24, 'triangle', 0.22, 0.2);
+            }
+
+            function playWrongSound() {
+                playTone(300, 180, 0.22, 'sawtooth', 0.14, 0);
+                playTone(220, 130, 0.28, 'sawtooth', 0.14, 0.16);
+            }
+
+            function playNetHitSound() {
+                playTone(240, 110, 0.18, 'square', 0.14, 0);
+                playTone(180, 90, 0.22, 'square', 0.12, 0.14);
+            }
+
+            function playClearSound() {
+                playTone(523.25, 523.25, 0.14, 'triangle', 0.22, 0);
+                playTone(659.25, 659.25, 0.14, 'triangle', 0.22, 0.12);
+                playTone(783.99, 783.99, 0.14, 'triangle', 0.22, 0.24);
+                playTone(1046.5, 1046.5, 0.45, 'triangle', 0.24, 0.36);
+            }
+
+            soundToggleBtn.addEventListener('click', function () {
+                soundEnabled = !soundEnabled;
+                if (soundEnabled) {
+                    soundToggleBtn.textContent = '🔊 소리 ON';
+                    soundToggleBtn.classList.remove('off');
+                    ensureAudio();
+                } else {
+                    soundToggleBtn.textContent = '🔇 소리 OFF';
+                    soundToggleBtn.classList.add('off');
+                }
+            });
+
+            /**
+             * 3. 난이도별 교과서 수준 구구단 10문제 (점점 어려워지는 순서)
+             */
+            const QUESTION_BANK = {
+                easy: [
+                    [2, 1], [2, 2], [2, 3], [3, 2], [2, 5],
+                    [3, 3], [4, 2], [3, 4], [5, 3], [4, 5]
+                ],
+                normal: [
+                    [2, 4], [3, 3], [4, 3], [5, 4], [3, 7],
+                    [6, 3], [4, 7], [7, 5], [8, 4], [9, 6]
+                ],
+                hard: [
+                    [6, 4], [6, 6], [7, 4], [7, 6], [8, 5],
+                    [6, 8], [7, 8], [8, 8], [9, 7], [9, 8]
+                ]
+            };
+
+            let currentDiff = 'easy';
+
+            function selectDifficulty(diff) {
+                currentDiff = diff;
+                diffButtons.forEach(function (btn) {
+                    if (btn.getAttribute('data-diff') === diff) {
+                        btn.classList.add('active');
+                    } else {
+                        btn.classList.remove('active');
+                    }
+                });
+            }
+
+            diffButtons.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    ensureAudio();
+                    selectDifficulty(btn.getAttribute('data-diff'));
+                });
+            });
+
+            function buildReason(a, b) {
+                const ans = a * b;
+                if (b <= 5) {
+                    return a + '을 ' + b + '번 더하면 ' + ans + '랍니다.';
+                }
+                return a + '이 ' + b + '개 있으면 ' + ans + '이에요.';
+            }
+
+            function makeChoices(a, b, count) {
+                const ans = a * b;
+                const set = new Set([ans]);
+                const candidates = [
+                    ans + a,
+                    ans - a,
+                    ans + b,
+                    ans - b,
+                    ans + 1,
+                    ans - 1,
+                    ans + 2,
+                    ans - 2,
+                    ans + 10,
+                    ans - 10
+                ];
+
+                // 보기 후보 섞기
+                for (let i = candidates.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    const tmp = candidates[i];
+                    candidates[i] = candidates[j];
+                    candidates[j] = tmp;
+                }
+
+                for (let i = 0; i < candidates.length && set.size < count; i++) {
+                    if (candidates[i] > 0 && candidates[i] <= 99) {
+                        set.add(candidates[i]);
+                    }
+                }
+
+                let fallback = ans + 3;
+                while (set.size < count) {
+                    set.add(fallback);
+                    fallback += 2;
+                }
+
+                const list = Array.from(set);
+                for (let i = list.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    const tmp = list[i];
+                    list[i] = list[j];
+                    list[j] = tmp;
+                }
+                return list;
+            }
+
+            /**
+             * 4. 게임 상태 변수
+             */
+            const MISSION_INTERVAL = 7.0;
+            const MISSION_DURATION = 10.0;
+            const TOTAL_MISSIONS = 10;
+
+            let gameState = 'START'; // 'START' | 'PLAYING' | 'END'
+            let score = 0;
+            let stars = 0;
+            let hearts = 3;
+            let correctCount = 0;
+            let missionIndex = 0; // 0 ~ 9
+            let missionActive = false;
+            let missionWaitTimer = MISSION_INTERVAL;
+            let missionTimeLeft = MISSION_DURATION;
+            let currentQuestion = null; // { a, b, answer, reason }
+            let toastTimer = 0;
+            let bgTime = 0;
+            let lastTime = 0;
+
+            const fish = {
+                x: viewW / 2,
+                y: viewH / 2,
+                radius: 26,
+                minRadius: 20,
+                maxRadius: 56,
+                speed: 330,
+                facing: 1,
+                tailPhase: 0,
+                bounce: 0,
+                invulnTimer: 0
+            };
+
+            const net = {
+                x: 80,
+                y: 140,
+                r: 36,
+                hitR: 25,
+                speed: 92
+            };
+
+            let bubbles = [];
+            let seaweeds = [];
+            let smallFoods = [];
+            let missionFoods = [];
+            let particles = [];
+
+            /**
+             * 5. HUD 및 토스트 도우미
+             */
+            function updateHUD() {
+                scoreText.textContent = String(score);
+                starText.textContent = String(stars);
+                heartText.textContent = '❤️'.repeat(Math.max(0, hearts)) + '🤍'.repeat(Math.max(0, 3 - hearts));
+                const done = Math.min(TOTAL_MISSIONS, missionIndex);
+                missionText.textContent = done + '/' + TOTAL_MISSIONS;
+            }
+
+            function showToast(msg, type, duration) {
+                toastEl.textContent = msg;
+                toastEl.className = type; // 'good' | 'bad' | 'warn'
+                toastTimer = duration || 2.8;
+            }
+
+            function hideToast() {
+                toastEl.className = 'hidden';
+            }
+
+            /**
+             * 6. 배경 & 오브젝트 생성
+             */
+            function initBubbles() {
+                bubbles = [];
+                for (let i = 0; i < 24; i++) {
+                    bubbles.push({
+                        x: Math.random() * viewW,
+                        y: Math.random() * viewH,
+                        r: 4 + Math.random() * 10,
+                        speed: 22 + Math.random() * 40,
+                        swayOffset: Math.random() * Math.PI * 2
+                    });
+                }
+            }
+
+            function initSeaweeds() {
+                seaweeds = [];
+                const count = Math.max(6, Math.floor(viewW / 140));
+                for (let i = 0; i < count; i++) {
+                    seaweeds.push({
+                        x: (viewW / count) * i + 40 + Math.random() * 50,
+                        height: 68 + Math.random() * 62,
+                        segments: 5,
+                        phase: Math.random() * Math.PI * 2,
+                        color: i % 2 === 0 ? '#20c997' : '#38d9a9'
+                    });
+                }
+            }
+
+            function spawnSmallFood() {
+                const colors = ['#ff922b', '#ffd43b', '#ff6b6b', '#69db7c', '#74c0fc', '#da77f2'];
+                const margin = 52;
+                const x = margin + Math.random() * Math.max(60, viewW - margin * 2);
+                const y = Math.max(105, margin) + Math.random() * Math.max(80, viewH - 190);
+                smallFoods.push({
+                    x: x,
+                    y: y,
+                    r: 11 + Math.random() * 4,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    bobPhase: Math.random() * Math.PI * 2
+                });
+            }
+
+            function spawnParticles(x, y, color, count) {
+                const n = count || 12;
+                for (let i = 0; i < n; i++) {
+                    const angle = (Math.PI * 2 * i) / n + Math.random() * 0.4;
+                    const speed = 75 + Math.random() * 145;
+                    particles.push({
+                        x: x,
+                        y: y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        r: 4 + Math.random() * 4,
+                        color: color,
+                        life: 0.45 + Math.random() * 0.25,
+                        maxLife: 0.7
+                    });
+                }
+            }
+
+            /**
+             * 7. 미션 시작 / 종료
+             */
+            function startMission() {
+                if (missionIndex >= TOTAL_MISSIONS) {
+                    finishGame(true);
+                    return;
+                }
+
+                const list = QUESTION_BANK[currentDiff];
+                const pair = list[missionIndex];
+                const a = pair[0];
+                const b = pair[1];
+                const answer = a * b;
+                const choiceCount = currentDiff === 'easy' ? 2 : 3;
+                const choices = makeChoices(a, b, choiceCount);
+
+                currentQuestion = {
+                    a: a,
+                    b: b,
+                    answer: answer,
+                    reason: buildReason(a, b)
+                };
+
+                missionActive = true;
+                missionTimeLeft = MISSION_DURATION;
+                missionQuestion.textContent = a + ' × ' + b + ' = ?';
+                missionTimerFill.style.width = '100%';
+                missionTimerText.textContent = '10초';
+                missionBanner.classList.remove('hidden');
+
+                // 미션 먹이 배치 (물고기와 너무 가깝지 않고 서로 겹치지 않게)
+                missionFoods = [];
+                const topSafe = Math.min(220, viewH * 0.34);
+                const bottomSafe = viewH - 92;
+                const slotWidth = (viewW - 140) / choiceCount;
+
+                for (let i = 0; i < choices.length; i++) {
+                    let fx = 70 + slotWidth * i + slotWidth / 2;
+                    let fy = topSafe + Math.random() * Math.max(80, bottomSafe - topSafe);
+
+                    // 물고기와 너무 가까우면 아래나 위로 이동
+                    if (Math.hypot(fx - fish.x, fy - fish.y) < 120) {
+                        fy = fy < viewH * 0.6 ? Math.min(bottomSafe, fy + 130) : Math.max(topSafe, fy - 130);
+                    }
+
+                    missionFoods.push({
+                        x: fx,
+                        y: fy,
+                        r: 36,
+                        value: choices[i],
+                        bobPhase: Math.random() * Math.PI * 2,
+                        tint: ['#fff3bf', '#d0ebff', '#ffd8a8'][i % 3],
+                        border: ['#fab005', '#228be6', '#fd7e14'][i % 3]
+                    });
+                }
+            }
+
+            function endMission() {
+                missionActive = false;
+                missionFoods = [];
+                missionBanner.classList.add('hidden');
+                missionIndex += 1;
+                updateHUD();
+
+                if (missionIndex >= TOTAL_MISSIONS) {
+                    setTimeout(function () {
+                        if (gameState === 'PLAYING') {
+                            finishGame(true);
+                        }
+                    }, 900);
+                } else {
+                    missionWaitTimer = MISSION_INTERVAL;
+                }
+            }
+
+            /**
+             * 8. 게임 시작 / 종료
+             */
+            function startGame() {
+                ensureAudio();
+                gameState = 'PLAYING';
+                score = 0;
+                stars = 0;
+                hearts = 3;
+                correctCount = 0;
+                missionIndex = 0;
+                missionActive = false;
+                missionWaitTimer = MISSION_INTERVAL;
+                missionTimeLeft = MISSION_DURATION;
+                currentQuestion = null;
+
+                fish.x = viewW / 2;
+                fish.y = viewH * 0.62;
+                fish.radius = 26;
+                fish.facing = 1;
+                fish.bounce = 0;
+                fish.invulnTimer = 0;
+
+                // 뜰채는 반대쪽 구석에서 천천히 출발
+                net.x = 70;
+                net.y = 140;
+                net.speed = currentDiff === 'easy' ? 76 : (currentDiff === 'normal' ? 92 : 108);
+
+                smallFoods = [];
+                missionFoods = [];
+                particles = [];
+                for (let i = 0; i < 10; i++) {
+                    spawnSmallFood();
+                }
+
+                updateHUD();
+                missionBanner.classList.add('hidden');
+                hideToast();
+                startOverlay.classList.add('hidden');
+                endOverlay.classList.add('hidden');
+
+                // 키보드가 바로 작동하도록 포커스 확보
+                try {
+                    canvas.focus();
+                } catch (err) {}
+            }
+
+            function finishGame(isClear) {
+                gameState = 'END';
+                missionActive = false;
+                missionBanner.classList.add('hidden');
+
+                if (isClear) {
+                    playClearSound();
+                    endTitle.textContent = '멋져요! 구구단 미션 완료!';
+                    endSubtitle.textContent = '10개 미션을 모두 해냈어요! 정말 대단해요!';
+                } else {
+                    playNetHitSound();
+                    endTitle.textContent = '아쉬워요! 다시 도전해 볼까요?';
+                    endSubtitle.textContent = '뜰채를 잘 피해 다시 해보면 더 잘할 수 있어요!';
+                }
+
+                finalScoreText.textContent = String(score);
+                finalStarText.textContent = String(stars);
+                finalCorrectText.textContent = correctCount + '/' + TOTAL_MISSIONS;
+                endOverlay.classList.remove('hidden');
+            }
+
+            startBtn.addEventListener('click', startGame);
+            restartBtn.addEventListener('click', startGame);
+
+            /**
+             * 9. 키보드(방향키/WASD) + 마우스/터치 입력
+             */
+            const keys = {
+                ArrowUp: false,
+                ArrowDown: false,
+                ArrowLeft: false,
+                ArrowRight: false,
+                w: false,
+                a: false,
+                s: false,
+                d: false
+            };
+
+            const pointer = {
+                active: false,
+                x: viewW / 2,
+                y: viewH / 2
+            };
+
+            window.addEventListener('keydown', function (e) {
+                if (e.key in keys) {
+                    keys[e.key] = true;
+                    e.preventDefault();
+                } else if (e.key.toLowerCase() in keys) {
+                    keys[e.key.toLowerCase()] = true;
+                }
+            });
+
+            window.addEventListener('keyup', function (e) {
+                if (e.key in keys) {
+                    keys[e.key] = false;
+                } else if (e.key.toLowerCase() in keys) {
+                    keys[e.key.toLowerCase()] = false;
+                }
+            });
+
+            function updatePointerPos(clientX, clientY) {
+                const rect = canvas.getBoundingClientRect();
+                pointer.x = clientX - rect.left;
+                pointer.y = clientY - rect.top;
+            }
+
+            canvas.addEventListener('mousedown', function (e) {
+                ensureAudio();
+                try { canvas.focus(); } catch (err) {}
+                pointer.active = true;
+                updatePointerPos(e.clientX, e.clientY);
+            });
+
+            window.addEventListener('mousemove', function (e) {
+                if (pointer.active) {
+                    updatePointerPos(e.clientX, e.clientY);
+                }
+            });
+
+            window.addEventListener('mouseup', function () {
+                pointer.active = false;
+            });
+
+            canvas.addEventListener('touchstart', function (e) {
+                if (e.touches && e.touches.length > 0) {
+                    ensureAudio();
+                    try { canvas.focus(); } catch (err) {}
+                    pointer.active = true;
+                    updatePointerPos(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchmove', function (e) {
+                if (e.touches && e.touches.length > 0) {
+                    pointer.active = true;
+                    updatePointerPos(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchend', function () {
+                pointer.active = false;
+            });
+
+            window.addEventListener('resize', resizeCanvas);
+
+            /**
+             * 10. 업데이트 루프
+             */
+            function update(dt) {
+                bgTime += dt;
+
+                // 배경 물방울
+                for (let i = 0; i < bubbles.length; i++) {
+                    const b = bubbles[i];
+                    b.y -= b.speed * dt;
+                    b.x += Math.sin(bgTime * 1.4 + b.swayOffset) * 12 * dt;
+                    if (b.y < -20) {
+                        b.y = viewH + 20;
+                        b.x = Math.random() * viewW;
+                    }
+                }
+
+                // 파티클
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    p.vx *= 0.94;
+                    p.vy *= 0.94;
+                    p.life -= dt;
+                    if (p.life <= 0) particles.splice(i, 1);
+                }
+
+                // 토스트 타이머
+                if (toastTimer > 0) {
+                    toastTimer -= dt;
+                    if (toastTimer <= 0) hideToast();
+                }
+
+                if (gameState !== 'PLAYING') {
+                    fish.tailPhase += dt * 4.5;
+                    return;
+                }
+
+                // 물고기 이동 (키보드 우선, 없으면 터치/마우스 추적)
+                let mx = 0;
+                let my = 0;
+                if (keys.ArrowLeft || keys.a) mx -= 1;
+                if (keys.ArrowRight || keys.d) mx += 1;
+                if (keys.ArrowUp || keys.w) my -= 1;
+                if (keys.ArrowDown || keys.s) my += 1;
+
+                if (mx !== 0 || my !== 0) {
+                    const len = Math.hypot(mx, my);
+                    fish.x += (mx / len) * fish.speed * dt;
+                    fish.y += (my / len) * fish.speed * dt;
+                    if (mx > 0.05) fish.facing = 1;
+                    if (mx < -0.05) fish.facing = -1;
+                } else if (pointer.active) {
+                    const dx = pointer.x - fish.x;
+                    const dy = pointer.y - fish.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > 6) {
+                        const step = Math.min(dist, fish.speed * dt);
+                        fish.x += (dx / dist) * step;
+                        fish.y += (dy / dist) * step;
+                        if (dx > 2) fish.facing = 1;
+                        if (dx < -2) fish.facing = -1;
+                    }
+                }
+
+                // 화면 경계 제한
+                const padX = fish.radius * 1.1;
+                const padY = fish.radius * 0.9;
+                fish.x = Math.max(padX, Math.min(viewW - padX, fish.x));
+                fish.y = Math.max(Math.max(84, padY), Math.min(viewH - padY - 14, fish.y));
+
+                fish.tailPhase += dt * 9;
+                if (fish.bounce > 0) fish.bounce = Math.max(0, fish.bounce - dt * 5);
+                if (fish.invulnTimer > 0) fish.invulnTimer = Math.max(0, fish.invulnTimer - dt);
+
+                // 평소 작은 먹이 충돌 (1점 + 조금 커짐)
+                for (let i = smallFoods.length - 1; i >= 0; i--) {
+                    const f = smallFoods[i];
+                    f.bobPhase += dt * 3;
+                    if (Math.hypot(fish.x - f.x, fish.y - f.y) < fish.radius + f.r) {
+                        smallFoods.splice(i, 1);
+                        score += 1;
+                        fish.radius = Math.min(fish.maxRadius, fish.radius + 0.7);
+                        fish.bounce = 0.8;
+                        playSmallEatSound();
+                        spawnParticles(f.x, f.y, f.color, 8);
+                        updateHUD();
+                        spawnSmallFood();
+                    }
+                }
+
+                // 미션 대기 및 진행
+                if (!missionActive) {
+                    if (missionIndex < TOTAL_MISSIONS) {
+                        missionWaitTimer -= dt;
+                        if (missionWaitTimer <= 0) {
+                            startMission();
+                        }
+                    }
+                } else {
+                    missionTimeLeft -= dt;
+                    const ratio = Math.max(0, missionTimeLeft / MISSION_DURATION);
+                    missionTimerFill.style.width = (ratio * 100) + '%';
+                    missionTimerText.textContent = Math.max(0, Math.ceil(missionTimeLeft)) + '초';
+
+                    // 미션 먹이 충돌 판정
+                    for (let i = 0; i < missionFoods.length; i++) {
+                        const mf = missionFoods[i];
+                        mf.bobPhase += dt * 2.8;
+                        if (Math.hypot(fish.x - mf.x, fish.y - mf.y) < fish.radius * 0.85 + mf.r * 0.9) {
+                            if (mf.value === currentQuestion.answer) {
+                                score += 10;
+                                stars += 1;
+                                correctCount += 1;
+                                fish.radius = Math.min(fish.maxRadius, fish.radius + 4.5);
+                                fish.bounce = 1.2;
+                                playCorrectSound();
+                                spawnParticles(mf.x, mf.y, '#ffd43b', 20);
+                                showToast('정답! 잘했어요! (+10점, ★+1)', 'good', 2.4);
+                            } else {
+                                score = Math.max(0, score - 5);
+                                fish.radius = Math.max(fish.minRadius, fish.radius - 3.5);
+                                playWrongSound();
+                                spawnParticles(mf.x, mf.y, '#ff8787', 16);
+                                showToast('아쉬워요! 정답은 ' + currentQuestion.answer + '예요. ' + currentQuestion.reason, 'bad', 3.6);
+                            }
+                            endMission();
+                            break;
+                        }
+                    }
+
+                    // 10초 시간 초과
+                    if (missionActive && missionTimeLeft <= 0) {
+                        playWrongSound();
+                        showToast('시간 초과! 정답은 ' + currentQuestion.answer + '예요. ' + currentQuestion.reason, 'warn', 3.6);
+                        endMission();
+                    }
+                }
+
+                // 뜰채가 천천히 물고기를 따라옴
+                const ndx = fish.x - net.x;
+                const ndy = fish.y - net.y;
+                const ndist = Math.hypot(ndx, ndy);
+                if (ndist > 1) {
+                    net.x += (ndx / ndist) * net.speed * dt;
+                    net.y += (ndy / ndist) * net.speed * dt;
+                }
+
+                // 뜰채 충돌 (하트 1개 감소 + 2초 무적)
+                if (fish.invulnTimer <= 0 && ndist < fish.radius * 0.72 + net.hitR) {
+                    hearts -= 1;
+                    fish.invulnTimer = 2.0;
+                    playNetHitSound();
+                    spawnParticles(fish.x, fish.y, '#ff6b6b', 18);
+                    updateHUD();
+
+                    if (hearts <= 0) {
+                        finishGame(false);
+                        return;
+                    } else {
+                        showToast('앗! 뜰채에 닿았어요! 하트가 1개 줄었어요!', 'bad', 2.0);
+                    }
+                }
+            }
+
+            /**
+             * 11. 그리기 함수
+             */
+            function drawBackground() {
+                const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+                grad.addColorStop(0, '#74c0fc');
+                grad.addColorStop(0.55, '#22b8cf');
+                grad.addColorStop(1, '#0c8599');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, viewW, viewH);
+
+                // 햇살 줄기
+                ctx.save();
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+                for (let i = 0; i < 4; i++) {
+                    const rx = viewW * (0.14 + i * 0.25) + Math.sin(bgTime * 0.45 + i) * 28;
+                    ctx.beginPath();
+                    ctx.moveTo(rx - 28, 0);
+                    ctx.lineTo(rx + 42, 0);
+                    ctx.lineTo(rx + 140, viewH);
+                    ctx.lineTo(rx + 12, viewH);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.restore();
+
+                // 모래 바닥
+                ctx.fillStyle = '#ffe066';
+                ctx.beginPath();
+                ctx.moveTo(0, viewH - 22);
+                ctx.quadraticCurveTo(viewW * 0.25, viewH - 36, viewW * 0.5, viewH - 22);
+                ctx.quadraticCurveTo(viewW * 0.75, viewH - 8, viewW, viewH - 24);
+                ctx.lineTo(viewW, viewH);
+                ctx.lineTo(0, viewH);
+                ctx.closePath();
+                ctx.fill();
+
+                // 미역
+                for (let i = 0; i < seaweeds.length; i++) {
+                    const sw = seaweeds[i];
+                    ctx.save();
+                    ctx.strokeStyle = sw.color;
+                    ctx.lineWidth = 10;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    let sx = sw.x;
+                    let sy = viewH - 18;
+                    ctx.moveTo(sx, sy);
+                    const segH = sw.height / sw.segments;
+                    for (let s = 1; s <= sw.segments; s++) {
+                        const sway = Math.sin(bgTime * 1.9 + sw.phase + s * 0.7) * (6 + s * 2);
+                        ctx.quadraticCurveTo(sx + sway, sy - segH * 0.5, sx + sway * 0.6, sy - segH);
+                        sx += sway * 0.6;
+                        sy -= segH;
+                    }
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // 물방울
+                for (let i = 0; i < bubbles.length; i++) {
+                    const b = bubbles[i];
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+
+            function drawSmallFoods() {
+                for (let i = 0; i < smallFoods.length; i++) {
+                    const f = smallFoods[i];
+                    const by = Math.sin(f.bobPhase) * 4;
+                    ctx.save();
+                    ctx.translate(f.x, f.y + by);
+                    ctx.fillStyle = f.color;
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, f.r, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+                    ctx.beginPath();
+                    ctx.arc(-f.r * 0.3, -f.r * 0.3, f.r * 0.26, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            function drawMissionFoods() {
+                for (let i = 0; i < missionFoods.length; i++) {
+                    const mf = missionFoods[i];
+                    const by = Math.sin(mf.bobPhase) * 6;
+                    ctx.save();
+                    ctx.translate(mf.x, mf.y + by);
+
+                    // 조개/버블 외곽 광채
+                    ctx.fillStyle = mf.tint;
+                    ctx.strokeStyle = mf.border;
+                    ctx.lineWidth = 6;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, mf.r, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // 큰 숫자 보기
+                    ctx.fillStyle = '#0b4f6c';
+                    ctx.font = 'bold 34px Jua, Malgun Gothic, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(String(mf.value), 0, 2);
+
+                    ctx.restore();
+                }
+            }
+
+            function drawFish() {
+                // 무적 시간 깜빡임
+                if (fish.invulnTimer > 0 && Math.floor(fish.invulnTimer * 12) % 2 === 0) {
+                    return;
+                }
+
+                const scale = 1 + fish.bounce * 0.16;
+                const r = fish.radius;
+
+                ctx.save();
+                ctx.translate(fish.x, fish.y);
+                ctx.scale(fish.facing * scale, scale);
+
+                // 꼬리
+                const tailWag = Math.sin(fish.tailPhase) * (r * 0.25);
+                ctx.fillStyle = '#ff922b';
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.9, 0);
+                ctx.lineTo(-r * 1.55, -r * 0.62 + tailWag);
+                ctx.lineTo(-r * 1.55, r * 0.62 + tailWag);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // 등 지느러미
+                ctx.fillStyle = '#fcc419';
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.3, -r * 0.62);
+                ctx.quadraticCurveTo(0, -r * 1.32, r * 0.35, -r * 0.62);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // 몸통
+                const bodyGrad = ctx.createLinearGradient(0, -r, 0, r);
+                bodyGrad.addColorStop(0, '#ffe066');
+                bodyGrad.addColorStop(0.55, '#ffa94d');
+                bodyGrad.addColorStop(1, '#ff6b6b');
+                ctx.fillStyle = bodyGrad;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, r * 1.15, r * 0.85, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // 큰 눈
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(r * 0.45, -r * 0.18, r * 0.26, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#1a1a1a';
+                ctx.beginPath();
+                ctx.arc(r * 0.52, -r * 0.18, r * 0.13, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(r * 0.56, -r * 0.24, r * 0.05, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 볼터치
+                ctx.fillStyle = 'rgba(255, 107, 107, 0.45)';
+                ctx.beginPath();
+                ctx.ellipse(r * 0.42, r * 0.18, r * 0.15, r * 0.09, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            function drawNet() {
+                ctx.save();
+                ctx.translate(net.x, net.y);
+
+                // 손잡이
+                ctx.strokeStyle = '#8d5524';
+                ctx.lineWidth = 9;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(net.r * 0.72, -net.r * 0.72);
+                ctx.lineTo(net.r * 1.9, -net.r * 1.9);
+                ctx.stroke();
+
+                // 그물 배경
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.beginPath();
+                ctx.arc(0, 0, net.r, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 격자
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(0, 0, net.r - 2, 0, Math.PI * 2);
+                ctx.clip();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+                ctx.lineWidth = 2;
+                for (let g = -net.r; g <= net.r; g += 12) {
+                    ctx.beginPath();
+                    ctx.moveTo(g, -net.r);
+                    ctx.lineTo(g, net.r);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(-net.r, g);
+                    ctx.lineTo(net.r, g);
+                    ctx.stroke();
+                }
+                ctx.restore();
+
+                // 빨간 테두리
+                ctx.strokeStyle = '#ff6b6b';
+                ctx.lineWidth = 7;
+                ctx.beginPath();
+                ctx.arc(0, 0, net.r, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            function drawParticles() {
+                for (let i = 0; i < particles.length; i++) {
+                    const p = particles[i];
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            function render() {
+                ctx.clearRect(0, 0, viewW, viewH);
+                drawBackground();
+                drawSmallFoods();
+                drawMissionFoods();
+                drawFish();
+                drawNet();
+                drawParticles();
+            }
+
+            function gameLoop(timestamp) {
+                if (!lastTime) lastTime = timestamp;
+                const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+                lastTime = timestamp;
+
+                update(dt);
+                render();
+
+                window.requestAnimationFrame(gameLoop);
+            }
+
+            // 초기 실행
+            resizeCanvas();
+            initBubbles();
+            fish.x = viewW / 2;
+            fish.y = viewH * 0.62;
+            updateHUD();
+            window.requestAnimationFrame(gameLoop);
+        })();
+    </script>
+</body>
+</html>
